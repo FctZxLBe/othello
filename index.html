@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>オセロゲーム</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: #fff;
+    }
+    h1 {
+      margin-bottom: 20px;
+      font-size: 2rem;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+    .info {
+      display: flex;
+      gap: 30px;
+      margin-bottom: 20px;
+      font-size: 1.1rem;
+    }
+    .score {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,255,255,0.1);
+      padding: 10px 20px;
+      border-radius: 10px;
+    }
+    .disc-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+    }
+    .disc-icon.black { background: radial-gradient(circle at 30% 30%, #555, #000); }
+    .disc-icon.white { background: radial-gradient(circle at 30% 30%, #fff, #ccc); }
+    .turn {
+      background: rgba(76, 175, 80, 0.3);
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-weight: bold;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 2px;
+      background: #1b5e20;
+      padding: 10px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .cell {
+      width: 50px;
+      height: 50px;
+      background: #2e7d32;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+    .cell:hover { background: #388e3c; }
+    .cell.valid { background: rgba(255,235,59,0.3); }
+    .cell.valid:hover { background: rgba(255,235,59,0.5); }
+    .disc {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      transition: transform 0.3s;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+    }
+    .disc.black { background: radial-gradient(circle at 30% 30%, #555, #000); }
+    .disc.white { background: radial-gradient(circle at 30% 30%, #fff, #ccc); }
+    .disc.flip { animation: flip 0.4s ease-in-out; }
+    @keyframes flip {
+      0% { transform: rotateY(0deg) scale(1); }
+      50% { transform: rotateY(90deg) scale(1.1); }
+      100% { transform: rotateY(180deg) scale(1); }
+    }
+    .buttons {
+      margin-top: 20px;
+      display: flex;
+      gap: 15px;
+    }
+    button {
+      padding: 12px 30px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #4caf50;
+      color: #fff;
+      font-weight: bold;
+      transition: all 0.2s;
+      box-shadow: 0 4px 15px rgba(76,175,80,0.3);
+    }
+    button:hover { background: #66bb6a; transform: translateY(-2px); }
+    .message {
+      margin-top: 15px;
+      font-size: 1.2rem;
+      min-height: 30px;
+      color: #ffd54f;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎮 オセロ</h1>
+  <div class="info">
+    <div class="score">
+      <div class="disc-icon black"></div>
+      <span>黒: <span id="black-score">2</span></span>
+    </div>
+    <div class="turn" id="turn">黒の番</div>
+    <div class="score">
+      <div class="disc-icon white"></div>
+      <span>白: <span id="white-score">2</span></span>
+    </div>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="message" id="message"></div>
+  <div class="buttons">
+    <button onclick="init()">リスタート</button>
+  </div>
+
+  <script>
+    const EMPTY = 0, BLACK = 1, WHITE = 2;
+    const DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+    let board, turn, gameOver;
+
+    function init() {
+      board = Array(8).fill().map(() => Array(8).fill(EMPTY));
+      board[3][3] = WHITE; board[3][4] = BLACK;
+      board[4][3] = BLACK; board[4][4] = WHITE;
+      turn = BLACK;
+      gameOver = false;
+      document.getElementById('message').textContent = '';
+      render();
+    }
+
+    function render() {
+      const el = document.getElementById('board');
+      el.innerHTML = '';
+      const valid = getValidMoves(turn);
+      
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          if (valid.some(m => m[0] === r && m[1] === c)) cell.classList.add('valid');
+          
+          if (board[r][c] !== EMPTY) {
+            const disc = document.createElement('div');
+            disc.className = `disc ${board[r][c] === BLACK ? 'black' : 'white'}`;
+            cell.appendChild(disc);
+          }
+          
+          cell.onclick = () => handleClick(r, c);
+          el.appendChild(cell);
+        }
+      }
+      
+      updateScore();
+      document.getElementById('turn').textContent = turn === BLACK ? '黒の番' : '白の番';
+    }
+
+    function updateScore() {
+      let b = 0, w = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (board[r][c] === BLACK) b++;
+          else if (board[r][c] === WHITE) w++;
+        }
+      }
+      document.getElementById('black-score').textContent = b;
+      document.getElementById('white-score').textContent = w;
+    }
+
+    function getFlips(r, c, player) {
+      if (board[r][c] !== EMPTY) return [];
+      const opp = player === BLACK ? WHITE : BLACK;
+      let flips = [];
+      
+      for (const [dr, dc] of DIRS) {
+        let nr = r + dr, nc = c + dc, line = [];
+        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[nr][nc] === opp) {
+          line.push([nr, nc]);
+          nr += dr; nc += dc;
+        }
+        if (line.length > 0 && nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && board[nr][nc] === player) {
+          flips = flips.concat(line);
+        }
+      }
+      return flips;
+    }
+
+    function getValidMoves(player) {
+      let moves = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (getFlips(r, c, player).length > 0) moves.push([r, c]);
+        }
+      }
+      return moves;
+    }
+
+    function handleClick(r, c) {
+      if (gameOver) return;
+      const flips = getFlips(r, c, turn);
+      if (flips.length === 0) return;
+      
+      board[r][c] = turn;
+      for (const [fr, fc] of flips) board[fr][fc] = turn;
+      
+      turn = turn === BLACK ? WHITE : BLACK;
+      
+      if (getValidMoves(turn).length === 0) {
+        turn = turn === BLACK ? WHITE : BLACK;
+        if (getValidMoves(turn).length === 0) {
+          endGame();
+          return;
+        }
+        document.getElementById('message').textContent = 
+          `${turn === BLACK ? '白' : '黒'}はパス！`;
+      } else {
+        document.getElementById('message').textContent = '';
+      }
+      
+      render();
+    }
+
+    function endGame() {
+      gameOver = true;
+      let b = 0, w = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (board[r][c] === BLACK) b++;
+          else if (board[r][c] === WHITE) w++;
+        }
+      }
+      const msg = b > w ? '🎉 黒の勝ち！' : w > b ? '🎉 白の勝ち！' : '引き分け！';
+      document.getElementById('message').textContent = `ゲーム終了！ ${msg} (黒${b} - 白${w})`;
+      render();
+    }
+
+    init();
+  </script>
+</body>
+</html>
